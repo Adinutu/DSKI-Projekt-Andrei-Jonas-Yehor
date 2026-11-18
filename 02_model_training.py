@@ -12,7 +12,6 @@ except FileNotFoundError:
     exit()
 
 # 1. Features (X) und Zielvariable Preis (y) definieren
-# Kategorische Variablen wie 'Kraftstoff' oder 'Marke_Modell' in Zahlen umwandeln (One-Hot-Encoding)
 X = pd.get_dummies(df.drop(['Preis_Euro', 'Beschreibung', 'Baureihe'], axis=1), drop_first=True)
 y = df['Preis_Euro']
 
