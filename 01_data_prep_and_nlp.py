@@ -4,7 +4,7 @@ import joblib
 import pandas as pd
 import numpy as np
 import matplotlib
-matplotlib.use('Agg') # WICHTIG: Verhindert, dass Pop-up-Fenster dein Programm blockieren!
+matplotlib.use('Agg') # Verhindert blockierende Pop-up-Fenster
 import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
@@ -15,7 +15,7 @@ import xgboost as xgb
 
 print("=== STARTE AUTO-DEAL-HUNTER PIPELINE ===", flush=True)
 
-# Prüfen, ob wir direkt die schnelle cleaned_cars_data.csv nutzen können
+# 1. Prüfen, ob 'cleaned_cars_data.csv' (ungefiltert auf Basis der 5 Modelle) existiert
 use_cleaned = False
 if os.path.exists("cleaned_cars_data.csv"):
     df_check = pd.read_csv("cleaned_cars_data.csv", nrows=5)
@@ -23,19 +23,10 @@ if os.path.exists("cleaned_cars_data.csv"):
         use_cleaned = True
 
 if use_cleaned:
-    print("Lade direkt 'cleaned_cars_data.csv' (Schnellstart)...", flush=True)
+    print("Lade vollständige 'cleaned_cars_data.csv'...", flush=True)
     df = pd.read_csv("cleaned_cars_data.csv")
-    # Sicherheitshalber Grenzen sicherstellen
-    for col in ['Baujahr', 'Preis_Euro', 'Kilometerstand', 'Leistung_PS']:
-        df[col] = pd.to_numeric(df[col], errors='coerce')
-    df = df.dropna(subset=['Preis_Euro', 'Baujahr', 'Kilometerstand', 'Leistung_PS', 'Kraftstoff', 'Getriebe'])
-    df = df[(df['Baujahr'] >= 1995) & (df['Baujahr'] <= 2023)]
-    df = df[(df['Preis_Euro'] >= 500) & (df['Preis_Euro'] <= 90000)]
-    df = df[(df['Kilometerstand'] >= 0) & (df['Kilometerstand'] <= 450000)]
-    df = df[(df['Leistung_PS'] >= 60) & (df['Leistung_PS'] <= 600)]
-    print(f"Geladene saubere Autos: {len(df)}", flush=True)
 else:
-    print("Erstelle 'cleaned_cars_data.csv' neu aus 'data.csv' (inkl. Getriebe)...", flush=True)
+    print("Erstelle vollständige 'cleaned_cars_data.csv' aus 'data.csv' (inkl. Getriebe)...", flush=True)
     df = pd.read_csv("data.csv")
     df = df.rename(columns={
         'offer_description': 'Beschreibung',
@@ -56,15 +47,6 @@ else:
 
     df = df[cond_vw | cond_audi | cond_bmw | cond_mb]
 
-    for col in ['Baujahr', 'Preis_Euro', 'Kilometerstand', 'Leistung_PS']:
-        df[col] = pd.to_numeric(df[col], errors='coerce')
-
-    df = df.dropna(subset=['Preis_Euro', 'Baujahr', 'Kilometerstand', 'Leistung_PS', 'Kraftstoff', 'Getriebe'])
-    df = df[(df['Baujahr'] >= 1995) & (df['Baujahr'] <= 2023)]
-    df = df[(df['Preis_Euro'] >= 500) & (df['Preis_Euro'] <= 90000)]
-    df = df[(df['Kilometerstand'] >= 0) & (df['Kilometerstand'] <= 450000)]
-    df = df[(df['Leistung_PS'] >= 60) & (df['Leistung_PS'] <= 600)]
-
     positiv_words = ['scheckheft', 'tüv neu', '1. hand', 'garagenwagen', 'unfallfrei', 'vollausstattung', 'schadenfrei']
     negativ_words = ['bastler', 'export', 'rost', 'ruckelt', 'motorschaden', 'getriebeschaden', 'unfallwagen', 'motorkontrollleuchte', 'defekt']
 
@@ -72,14 +54,34 @@ else:
     df['Positiv_Score'] = df['Beschreibung'].str.lower().apply(lambda x: sum(1 for w in positiv_words if w in str(x)))
     df['Negativ_Score'] = df['Beschreibung'].str.lower().apply(lambda x: sum(1 for w in negativ_words if w in str(x)))
 
+    # Speichert die GESAMTE Datei (inkl. Ausreißer für EDA)
     df.to_csv("cleaned_cars_data.csv", index=False)
-    print(f"Gespeichert als 'cleaned_cars_data.csv' ({len(df)} Autos)!", flush=True)
+    print(f"Vollständige Datei gespeichert ({len(df)} Autos)!", flush=True)
+
+print(f"Datensätze in der Datei vor ML-Ausreißerbereinigung: {len(df)}", flush=True)
 
 
 # =====================================================================
-# MACHINE LEARNING: MODELL-VERGLEICH & TUNING
+# 2. AUSREISSER-BEREINIGUNG NUR FÜR DAS MACHINE LEARNING (IM SPEICHER)
 # =====================================================================
-print("\nStarte Machine Learning Modellvergleich...", flush=True)
+for col in ['Baujahr', 'Preis_Euro', 'Kilometerstand', 'Leistung_PS']:
+    df[col] = pd.to_numeric(df[col], errors='coerce')
+
+df = df.dropna(subset=['Preis_Euro', 'Baujahr', 'Kilometerstand', 'Leistung_PS', 'Kraftstoff', 'Getriebe'])
+
+# Ausreißer für sauberes Modelltraining streichen (CSV auf Festplatte bleibt groß!)
+df = df[(df['Baujahr'] >= 1995) & (df['Baujahr'] <= 2023)]
+df = df[(df['Preis_Euro'] >= 500) & (df['Preis_Euro'] <= 90000)]
+df = df[(df['Kilometerstand'] >= 0) & (df['Kilometerstand'] <= 450000)]
+df = df[(df['Leistung_PS'] >= 60) & (df['Leistung_PS'] <= 600)]
+
+print(f"Verbleibende saubere Datensätze für das ML-Training: {len(df)}\n", flush=True)
+
+
+# =====================================================================
+# 3. MACHINE LEARNING: MODELL-VERGLEICH (BASELINE VS. ENSEMBLE)
+# =====================================================================
+print("Starte Machine Learning Modellvergleich...", flush=True)
 
 y = df['Preis_Euro']
 features = ['Marke_Modell', 'Baujahr', 'Kilometerstand', 'Leistung_PS', 'Kraftstoff', 'Getriebe', 'Positiv_Score', 'Negativ_Score']
@@ -121,7 +123,7 @@ for name, model in models.items():
         "Zeit (Sek)": round(dauer, 2)
     })
     
-    if "Tuned" in name:
+    if "Standard" in name:
         bestes_modell = model
 
 results_df = pd.DataFrame(ergebnisse)
@@ -136,7 +138,7 @@ joblib.dump(list(X.columns), "model_columns.pkl")
 
 
 # =====================================================================
-# GRAFIKEN GENERIEREN
+# 4. GRAFIKEN GENERIEREN
 # =====================================================================
 print("Erstelle Vergleichs-Diagramme...", flush=True)
 
@@ -204,47 +206,28 @@ for auto_name, cond, farbe, dateiname in auto_configs:
     plt.close()
     print(f" -> Gespeichert: {dateiname} ({len(sub_df)} Fahrzeuge)", flush=True)
 
-# 1. Neues Feature: Kilometer pro Jahr (erkennt Sammlerautos wie 2003 mit 30.000 km!)
+
+# =====================================================================
+# 5. FINALES WEB-MODELL: LOG-TRANSFORMATION + MONOTONIC CONSTRAINTS
+# =====================================================================
+print("\nTrainiere finales Hauptmodell (Log-Transformation + Monotone Marktlogik)...", flush=True)
+
 alter = 2024 - df['Baujahr']
 df['KM_pro_Jahr'] = df['Kilometerstand'] / alter
 
-features = ['Marke_Modell', 'Baujahr', 'Kilometerstand', 'KM_pro_Jahr', 'Leistung_PS', 'Kraftstoff', 'Getriebe', 'Positiv_Score', 'Negativ_Score']
-X = pd.get_dummies(df[features], columns=['Marke_Modell', 'Kraftstoff', 'Getriebe'])
-y = df['Preis_Euro']
+features_final = ['Marke_Modell', 'Baujahr', 'Kilometerstand', 'KM_pro_Jahr', 'Leistung_PS', 'Kraftstoff', 'Getriebe', 'Positiv_Score', 'Negativ_Score']
+X_final = pd.get_dummies(df[features_final], columns=['Marke_Modell', 'Kraftstoff', 'Getriebe'])
+y_final = df['Preis_Euro']
 
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+X_train_f, X_test_f, y_train_f, y_test_f = train_test_split(X_final, y_final, test_size=0.2, random_state=42)
+y_train_log = np.log1p(y_train_f)
 
-# 2. Trick für faire W211-Preise: Wir trainieren auf dem Logarithmus des Preises (optimiert prozentualen Fehler!)
-y_train_log = np.log1p(y_train)
-
-model = xgb.XGBRegressor(n_estimators=300, learning_rate=0.08, max_depth=8, random_state=42, n_jobs=-1)
-model.fit(X_train, y_train_log)
-
-# Vorhersage zurück in normale Euro umrechnen (np.expm1)
-preds = np.expm1(model.predict(X_test))
-
-# 3. Getrennte Auswertung: Günstige Autos (z.B. W211 bis 10.000 €) vs. Gesamtmarkt
-mask_w211_preis = y_test <= 10000
-mae_gunstig = mean_absolute_error(y_test[mask_w211_preis], preds[mask_w211_preis])
-mape = np.mean(np.abs((y_test - preds) / y_test)) * 100
-
-print(f"Durchschnittlicher Fehler über ALLE Autos (bis 90.000 €): {mean_absolute_error(y_test, preds):.2f} €")
-print(f"Durchschnittlicher Fehler bei Autos unter 10.000 € (z.B. W211): {mae_gunstig:.2f} €")
-print(f"Durchschnittlicher PROZENTUALER Fehler (MAPE): {mape:.2f} %")
-
-print("\nFERTIG! Alle 7 Grafiken und das Modell liegen im Ordner.", flush=True)
-
-# Speichert das finale Log-Modell und die exakten Spaltennamen für den Live-Test
-joblib.dump(model, "xgboost_log_model.pkl")
-joblib.dump(list(X.columns), "model_log_columns.pkl")
-print("Log-Modell für den Live-Tester gespeichert!")
-
-# Für jede Spalte in X legen wir fest:
-#  1 = Preis muss mit diesem Wert steigen (Baujahr, PS, Positiv_Score)
-# -1 = Preis muss mit diesem Wert fallen (Kilometerstand, KM_pro_Jahr, Negativ_Score)
-#  0 = keine feste Richtung (Marke, Kraftstoff, Getriebe)
+# Marktlogik erzwingen:
+#  1 = Preis steigt (Baujahr, PS, Positiv_Score)
+# -1 = Preis fällt (Kilometerstand, KM_pro_Jahr, Negativ_Score)
+#  0 = keine feste Richtung
 constraints = []
-for col in X.columns:
+for col in X_final.columns:
     if col in ['Baujahr', 'Leistung_PS', 'Positiv_Score']:
         constraints.append(1)
     elif col in ['Kilometerstand', 'KM_pro_Jahr', 'Negativ_Score']:
@@ -252,8 +235,7 @@ for col in X.columns:
     else:
         constraints.append(0)
 
-# Modell mit erzwungener Marktlogik trainieren
-model = xgb.XGBRegressor(
+final_model = xgb.XGBRegressor(
     n_estimators=300,
     learning_rate=0.08,
     max_depth=8,
@@ -261,4 +243,19 @@ model = xgb.XGBRegressor(
     random_state=42,
     n_jobs=-1
 )
-model.fit(X_train, y_train_log)
+final_model.fit(X_train_f, y_train_log)
+
+# Vorhersage zurück in Euro umrechnen & auswerten
+preds_final = np.expm1(final_model.predict(X_test_f))
+mask_w211_preis = y_test_f <= 10000
+mae_gunstig = mean_absolute_error(y_test_f[mask_w211_preis], preds_final[mask_w211_preis])
+mape = np.mean(np.abs((y_test_f - preds_final) / y_test_f)) * 100
+
+print(f" -> Finaler MAE über ALLE Autos (bis 90.000 €): {mean_absolute_error(y_test_f, preds_final):.2f} €")
+print(f" -> Finaler MAE bei Autos unter 10.000 € (z.B. W211): {mae_gunstig:.2f} €")
+print(f" -> Finaler PROZENTUALER Fehler (MAPE): {mape:.2f} %")
+
+# Erst JETZT (nach dem Training mit Monotonic Constraints) speichern!
+joblib.dump(final_model, "xgboost_log_model.pkl")
+joblib.dump(list(X_final.columns), "model_log_columns.pkl")
+print("\nFERTIG! Das verbesserte Modell wurde als 'xgboost_log_model.pkl' für die Webseite gespeichert!", flush=True)
