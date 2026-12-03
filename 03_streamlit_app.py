@@ -4,6 +4,27 @@ import numpy as np
 import joblib
 
 st.set_page_config(page_title="Auto-Deal-Hunter Live-Test", page_icon="🚗", layout="centered")
+# Sidebar-Navigation auf Smartphones größer und leichter klickbar machen
+st.markdown("""
+<style>
+
+[data-testid="stSidebar"] [role="radiogroup"] label {
+    min-height: 38px;
+    padding: 10px 8px;
+    cursor: pointer;
+}
+
+[data-testid="stSidebar"] [role="radiogroup"] label p {
+    font-size: 16px !important;
+}
+
+[data-testid="stSidebar"] [role="radiogroup"] label > div:first-child {
+    transform: scale(1.2);
+}
+
+</style>
+""", unsafe_allow_html=True)
+
 Reference_Year = 2024
 @st.cache_resource
 def load_assets():
