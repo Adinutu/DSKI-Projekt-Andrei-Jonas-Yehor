@@ -27,12 +27,6 @@ def load_assets():
             "model": joblib.load("xgboost_standard_model.pkl"),
             "columns": model_columns,
             "is_log": False
-        },
-
-        "XGBoost mit angepassten Hyperparametern": {
-            "model": joblib.load("xgboost_tuned_model.pkl"),
-            "columns": model_columns,
-            "is_log": False
         }
     }
 
@@ -75,15 +69,14 @@ if seite == "🚗 Preisprognose":
         "Lineare Regression",
         "Lineare Regression (Log-Target)",
         "XGBoost Standard",
-        "XGBoost mit angepassten Hyperparametern"
     ],
-    index=3,
+    index=2,
     help=(
         "Das ausgewählte Modell wird für die Preisprognose verwendet. "
         "Dadurch können die Ergebnisse verschiedener Modellvarianten "
         "direkt miteinander verglichen werden."
     )
-)
+    )
 
     model_config = models[ausgewaehltes_modell]
 
@@ -172,7 +165,7 @@ if seite == "🚗 Preisprognose":
                 st.write("Keine negativen Merkmale erkannt.")
 
     # --- VORHERSAGE BERECHNEN ---
-    if st.button("💰 Marktwert jetzt berechnen", type="primary"):
+    if st.button("Marktwert jetzt berechnen", type="primary"):
         alter = max(1, Reference_Year - baujahr)
         km_pro_jahr = km / alter
     
@@ -206,7 +199,7 @@ if seite == "🚗 Preisprognose":
 
         st.markdown(
             f"""
-            ### 🚗 {selected_brand} {anzeige_modell}
+            ### {selected_brand} {anzeige_modell}
             **{baujahr}** · **{km:,.0f} km** · **{ps} PS** · **{kraftstoff}** · **{getriebe}**
             """
         )
@@ -258,7 +251,7 @@ if seite == "🚗 Preisprognose":
 
             if differenz > 1000:
                 st.success(
-                    f"🔥 **Preis unter der Modellschätzung!** "
+                    f"**Preis unter der Modellschätzung!** "
                     f"Das Inserat ({inserat_preis:,.0f} €) liegt "
                     f"**{abs(differenz):,.0f} € ({abs(prozent):.1f} %)** "
                     f"unter der modellbasierten Preisschätzung."
@@ -266,7 +259,7 @@ if seite == "🚗 Preisprognose":
 
             elif differenz < -1000:
                 st.warning(
-                    f"⚠️ **Preis über der Modellschätzung!** "
+                    f"**Preis über der Modellschätzung!** "
                     f"Das Inserat ({inserat_preis:,.0f} €) liegt "
                     f"**{abs(differenz):,.0f} € ({abs(prozent):.1f} %)** "
                     f"über der modellbasierten Preisschätzung."
@@ -274,7 +267,7 @@ if seite == "🚗 Preisprognose":
 
             else:
                 st.info(
-                    f"✅ **Preis nahe an der Modellschätzung!** "
+                    f"**Preis nahe an der Modellschätzung!** "
                     f"Das Inserat weicht um **{abs(differenz):,.0f} €** "
                     f"von der modellbasierten Preisschätzung ab."
                 )
@@ -282,7 +275,7 @@ if seite == "🚗 Preisprognose":
         # Methodischer Hinweis
         st.caption(
             """
-            ℹ️ Die Preisschätzung basiert auf dem Preisniveau und den Fahrzeugdaten
+            Die Preisschätzung basiert auf dem Preisniveau und den Fahrzeugdaten
             des verwendeten Datensatzes bis 2023. Marktveränderungen nach diesem
             Zeitraum werden vom Modell nicht automatisch berücksichtigt.
             """
