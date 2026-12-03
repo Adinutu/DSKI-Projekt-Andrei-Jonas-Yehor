@@ -74,7 +74,47 @@ else:
 
     df.to_csv("cleaned_cars_data.csv", index=False)
     print(f"Gespeichert als 'cleaned_cars_data.csv' ({len(df)} Autos)!", flush=True)
+    
+# =====================================================================
+# UNGÜLTIGE KRAFTSTOFFWERTE ENTFERNEN
+# =====================================================================
 
+gueltige_kraftstoffe = [
+    "Petrol",
+    "Diesel",
+    "Hybrid",
+    "Electric",
+    "Diesel Hybrid",
+    "LPG",
+    "CNG",
+    "Other",
+    "Unknown"
+]
+
+anzahl_vorher = len(df)
+
+df = df[df["Kraftstoff"].isin(gueltige_kraftstoffe)].copy()
+
+entfernte_zeilen = anzahl_vorher - len(df)
+
+print(
+    f"Ungültige Kraftstoffwerte entfernt: {entfernte_zeilen}",
+    flush=True
+)
+
+print(
+    f"Verwendete Kraftstoffarten: "
+    f"{sorted(df['Kraftstoff'].unique().tolist())}",
+    flush=True
+)
+
+# Bereinigte Datei mit den gefilterten Daten überschreiben
+df.to_csv("cleaned_cars_data.csv", index=False)
+
+print(
+    f"Final bereinigte Daten gespeichert: {len(df)} Autos",
+    flush=True
+)
 
 # =====================================================================
 # MACHINE LEARNING: MODELL-VERGLEICH & TUNING
